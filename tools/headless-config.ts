@@ -6,6 +6,7 @@ import { THeadlessConfig } from './headless';
 export const headlessConfig: THeadlessConfig = {
     import: {
         file: new File([], '/Users/lucasdower/ObjToSchematic/res/samples/skull.obj'),
+        companions: [],
         upAxis: 'y',
         rotation: new Vector3(0, 0, 0),
     },

@@ -1,16 +1,15 @@
-import { parseMtl, TMtlMaterial } from '../../importers/mtl_parser';
+import { parseMtl } from '../../importers/mtl_parser';
 import { LOC } from '../../localiser';
-import { TImageRawWrap } from '../../texture';
 import { UIUtil } from '../../util/ui_util';
 import { ConfigComponent } from './config';
 
 export type TMaterialFiles = {
-    mtlName?: string,
-    defs: Map<string, TMtlMaterial>,
-    images: Map<string, { fileName: string, image: TImageRawWrap }>,
+    mtl?: File,
+    needed: string[], // texture file names the .mtl references
+    textures: Map<string, File>, // picked image per texture name
 };
 
-const empty = (): TMaterialFiles => ({ defs: new Map(), images: new Map() });
+const empty = (): TMaterialFiles => ({ needed: [], textures: new Map() });
 
 /**
  * A .mtl input followed by one image picker per texture file the .mtl references.
@@ -22,39 +21,17 @@ export class MaterialFilesComponent extends ConfigComponent<TMaterialFiles, HTML
         super(empty());
     }
 
-    /** Forget everything (new model), without notifying listeners. */
-    public reset() {
-        this.setDefaultValue(empty());
-    }
-
-    public getImages() {
-        const images = new Map<string, TImageRawWrap>();
-        this.getValue().images.forEach((entry, name) => images.set(name, entry.image));
-        return images;
-    }
-
-    private _neededTextures() {
-        const needed = new Set<string>();
-        this.getValue().defs.forEach((def) => {
-            if (def.texture !== undefined) {
-                needed.add(def.texture);
-            }
+    /** The .mtl plus the picked images, renamed to the names the .mtl uses so the importer can match them. */
+    public getFiles(): File[] {
+        const { mtl, textures } = this.getValue();
+        const files: File[] = [];
+        if (mtl !== undefined) {
+            files.push(mtl);
+        }
+        textures.forEach((file, name) => {
+            files.push(new File([file], name, { type: file.type }));
         });
-        return Array.from(needed);
-    }
-
-    private static _read(file: File): Promise<TImageRawWrap> {
-        return new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => {
-                if (typeof reader.result === 'string') {
-                    resolve({ filetype: file.type === 'image/jpeg' ? 'jpg' : 'png', raw: reader.result });
-                } else {
-                    reject(Error());
-                }
-            };
-            reader.readAsDataURL(file);
-        });
+        return files;
     }
 
     protected override _generateInnerHTML(): string {
@@ -74,40 +51,38 @@ export class MaterialFilesComponent extends ConfigComponent<TMaterialFiles, HTML
         const mtlInput = UIUtil.getElementById(id + '-mtl-input') as HTMLInputElement;
         const texInput = UIUtil.getElementById(id + '-tex-input') as HTMLInputElement;
 
-        UIUtil.getElementById(id + '-mtl').addEventListener('click', () => {
-            if (this.enabled) {
-                mtlInput.click();
-            }
-        });
-
         mtlInput.addEventListener('change', async () => {
             const file = mtlInput.files?.item(0);
             mtlInput.value = ''; // So picking the same file again still fires
             if (!file) {
                 return;
             }
+            const needed = new Set<string>();
+            parseMtl(await file.text()).forEach((material) => {
+                if (material.texture !== undefined) {
+                    needed.add(material.texture);
+                }
+            });
             const value = this.getValue();
-            value.mtlName = file.name;
-            value.defs = parseMtl(await file.text());
+            value.mtl = file;
+            value.needed = Array.from(needed);
             // Forget images for textures the new .mtl doesn't use
-            const needed = this._neededTextures();
-            Array.from(value.images.keys()).forEach((name) => {
-                if (!needed.includes(name)) {
-                    value.images.delete(name);
+            Array.from(value.textures.keys()).forEach((name) => {
+                if (!needed.has(name)) {
+                    value.textures.delete(name);
                 }
             });
             this._setValue(value);
         });
 
-        texInput.addEventListener('change', async () => {
+        texInput.addEventListener('change', () => {
             const file = texInput.files?.item(0);
             texInput.value = '';
-            if (!file || this._pickingFor === null) {
-                return;
+            if (file && this._pickingFor !== null) {
+                const value = this.getValue();
+                value.textures.set(this._pickingFor, file);
+                this._setValue(value);
             }
-            const value = this.getValue();
-            value.images.set(this._pickingFor, { fileName: file.name, image: await MaterialFilesComponent._read(file) });
-            this._setValue(value);
         });
     }
 
@@ -125,7 +100,7 @@ export class MaterialFilesComponent extends ConfigComponent<TMaterialFiles, HTML
         this._render();
     }
 
-    private _row(element: HTMLElement, left: string, right: string, onClick: () => void) {
+    private _row(element: HTMLElement, left: string, right: string, onClick: () => void, onRemove?: () => void) {
         element.className = `struct-prop ${this.enabled ? '' : 'disabled'}`;
         element.style.cssText = 'cursor: pointer; display: flex; justify-content: space-between; gap: 8px;';
         element.textContent = '';
@@ -135,57 +110,52 @@ export class MaterialFilesComponent extends ConfigComponent<TMaterialFiles, HTML
         b.textContent = right;
         element.appendChild(a);
         element.appendChild(b);
-        element.addEventListener('click', () => {
+        if (onRemove !== undefined) {
+            const remove = document.createElement('span');
+            remove.textContent = '×';
+            remove.onclick = (e) => {
+                e.stopPropagation();
+                if (this.enabled) {
+                    onRemove();
+                }
+            };
+            element.appendChild(remove);
+        }
+        element.onclick = () => {
             if (this.enabled) {
                 onClick();
             }
-        });
+        };
     }
 
     private _render() {
         const id = this._getId();
         const mtlElement = document.getElementById(id + '-mtl');
         const list = document.getElementById(id + '-list');
+        const mtlInput = document.getElementById(id + '-mtl-input') as HTMLInputElement | null;
         const texInput = document.getElementById(id + '-tex-input') as HTMLInputElement | null;
-        if (mtlElement === null || list === null || texInput === null) {
+        if (mtlElement === null || list === null || mtlInput === null || texInput === null) {
             return;
         }
-        const { mtlName, images } = this.getValue();
+        const { mtl, needed, textures } = this.getValue();
 
-        // Replace the node so old click listeners don't pile up
-        const freshMtl = mtlElement.cloneNode(false) as HTMLElement;
-        mtlElement.replaceWith(freshMtl);
-        freshMtl.id = id + '-mtl';
-        this._row(freshMtl, LOC('materials.components.mtl_file'), mtlName ?? LOC('materials.components.no_mtl'), () => {
-            (document.getElementById(id + '-mtl-input') as HTMLInputElement).click();
-        });
-
-        if (mtlName !== undefined) {
-            const remove = document.createElement('span');
-            remove.textContent = '×';
-            remove.style.marginLeft = '8px';
-            remove.addEventListener('click', (e) => {
-                e.stopPropagation();
-                if (this.enabled) {
-                    this._setValue(empty());
-                }
-            });
-            freshMtl.appendChild(remove);
-        }
+        this._row(
+            mtlElement,
+            LOC('import.components.material_files'),
+            mtl !== undefined ? mtl.name : LOC('import.components.no_mtl'),
+            () => mtlInput.click(),
+            mtl !== undefined ? () => this._setValue(empty()) : undefined,
+        );
 
         list.textContent = '';
-        this._neededTextures().forEach((name) => {
+        needed.forEach((name) => {
             const row = document.createElement('div');
-            const picked = images.get(name);
-            this._row(row, name, picked !== undefined ? '✓ ' + picked.fileName : LOC('materials.components.choose_image'), () => {
+            const picked = textures.get(name);
+            this._row(row, name, picked !== undefined ? '✓ ' + picked.name : LOC('import.components.choose_image'), () => {
                 this._pickingFor = name;
                 texInput.click();
             });
             list.appendChild(row);
         });
-    }
-
-    public hasMtl() {
-        return this.getValue().mtlName !== undefined;
     }
 }

@@ -1,7 +1,7 @@
 import { ProgressManager } from '../progress';
 import { LOC } from '../localiser';
 import { checkNaN } from '../math';
-import { Mesh, Tri } from '../mesh';
+import { MaterialMap, MaterialType, Mesh, Tri } from '../mesh';
 import { UV } from '../util';
 import { AppError, ASSERT } from '../util/error_util';
 import { RegExpBuilder } from '../util/regex_util';
@@ -9,6 +9,8 @@ import { REGEX_NZ_ANY } from '../util/regex_util';
 import { REGEX_NUMBER } from '../util/regex_util';
 import { Vector3 } from '../vector';
 import { IImporter } from './base_importer';
+import { TImageRawWrap } from '../texture';
+import { parseMtl, TMtlMaterial } from './mtl_parser';
 
 export class ObjImporter extends IImporter {
     private _vertices: Vector3[] = [];
@@ -176,7 +178,7 @@ export class ObjImporter extends IImporter {
         },
     ];
 
-    public override async import(file: File): Promise<Mesh> {
+    public override async import(file: File, companions: File[] = []): Promise<Mesh> {
         const fileSource = await file.text();
         if (fileSource.includes('�')) {
             throw new AppError(LOC('import.invalid_encoding'));
@@ -191,7 +193,8 @@ export class ObjImporter extends IImporter {
             ProgressManager.Get.progress(progressHandle, index / numLines);
         });
 
-        return new Mesh(this._vertices, this._normals, this._uvs, this._tris, new Map());
+        const materials = await this._loadMaterials(companions);
+        return new Mesh(this._vertices, this._normals, this._uvs, this._tris, materials);
     }
 
     public parseOBJLine(line: string) {
@@ -217,5 +220,58 @@ export class ObjImporter extends IImporter {
         if (beginsWithEssentialToken) {
             ASSERT(false, `Failed to parse essential token for <b>${line}</b>`);
         }
+    }
+
+    private static async _toImage(file: File): Promise<TImageRawWrap | undefined> {
+        const ext = file.name.split('.').pop()?.toLowerCase();
+        if (ext !== 'png' && ext !== 'jpg' && ext !== 'jpeg') {
+            return undefined; // Texture only decodes png and jpg
+        }
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        let binary = '';
+        for (let i = 0; i < bytes.length; ++i) {
+            binary += String.fromCharCode(bytes[i]);
+        }
+        const isPng = ext === 'png';
+        return {
+            filetype: isPng ? 'png' : 'jpg',
+            raw: `data:image/${isPng ? 'png' : 'jpeg'};base64,${btoa(binary)}`,
+        };
+    }
+
+    private async _loadMaterials(companions: File[]): Promise<MaterialMap> {
+        const defs = new Map<string, TMtlMaterial>();
+        for (const mtl of companions.filter((f) => /\.mtl$/i.test(f.name))) {
+            parseMtl(await mtl.text()).forEach((def, name) => defs.set(name, def));
+        }
+
+        const materials: MaterialMap = new Map();
+        for (const name of Array.from(defs.keys())) {
+            const def = defs.get(name)!;
+
+            if (def.texture !== undefined) {
+                const wanted = def.texture.toLowerCase();
+                const file = companions.find((f) => f.name.toLowerCase() === wanted);
+                const diffuse = file !== undefined ? await ObjImporter._toImage(file) : undefined;
+                materials.set(name, {
+                    type: MaterialType.textured,
+                    diffuse: diffuse, // Undefined if not picked, it can still be set in the Materials section
+                    interpolation: 'linear',
+                    extension: 'repeat', // Mesh._checkMaterials picks clamp/repeat from the UVs
+                    transparency: def.alpha < 1 ?
+                        { type: 'UseAlphaValue', alpha: def.alpha } :
+                        { type: 'UseDiffuseMapAlphaChannel' },
+                    needsAttention: diffuse === undefined,
+                });
+            } else {
+                materials.set(name, {
+                    type: MaterialType.solid,
+                    colour: { r: def.colour.r, g: def.colour.g, b: def.colour.b, a: def.alpha },
+                    canBeTextured: this._uvs.length > 0,
+                    needsAttention: false,
+                });
+            }
+        }
+        return materials;
     }
 }

@@ -110,16 +110,6 @@ export class AppContext {
         return this._lastAction;
     }
 
-    /**
-     * Applies a parsed .mtl (and the images picked for its texture files) to the loaded model's
-     * materials, then pushes them to the worker and the viewport.
-     */
-    public applyMtl(defs: Map<string, TMtlMaterial>, images: Map<string, TImageRawWrap>) {
-        this._materialManager.applyMtl(defs, images);
-        UI.Get.updateMaterialsAction(this._materialManager);
-        this.do(EAction.Materials);
-    }
-
     private async _import(): Promise<boolean> {
         // Gather data from the UI to send to the worker
         const components = UI.Get.layout.import.components;
@@ -135,6 +125,7 @@ export class AppContext {
                 action: 'Import',
                 params: {
                     file: file,
+                    companions: components.materialFiles.getFiles(),
                     upAxis: components.upAxis.getValue(),
                     rotation: components.rotation.getValue(),
                 },
@@ -161,7 +152,6 @@ export class AppContext {
             UI.Get._ui.voxelise.components.constraintAxis.setOptionEnabled(2, this.minConstraint.z > 0 && this.minConstraint.z <= this.maxConstraint.z);
 
             this._materialManager = new MaterialMapManager(resultImport.result.materials);
-            UI.Get.materialFiles.reset();
             UI.Get.updateMaterialsAction(this._materialManager);
 
             this._loadedFilename = file.name.split('.')[0] ?? 'result';

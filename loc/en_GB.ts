@@ -48,6 +48,9 @@ export const en_GB = {
                 up_axis_y: 'Y up (Unity, Maya, glTF)',
                 up_axis_z: 'Z up (Blender, 3ds Max)',
                 up_axis_nz: '-Z up',
+                material_files: 'Material file (.mtl)',
+                no_mtl: 'No file chosen',
+                choose_image: 'Choose image…',
             },
         },
         materials: {
@@ -76,9 +79,6 @@ export const en_GB = {
                 'none': 'None',
                 'alpha_constant': 'Alpha constant',
                 'diffuse_map_alpha_channel': 'Diffuse map alpha channel',
-                mtl_file: 'Material file (.mtl)',
-                no_mtl: 'No file chosen',
-                choose_image: 'Choose image…',
             },
         },
         voxelise: {

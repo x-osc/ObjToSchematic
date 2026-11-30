@@ -115,6 +115,8 @@ export class UI {
                         // Picking or dropping a file goes straight to blocks
                         this._appContext?.doAll([EAction.Import, EAction.Voxelise, EAction.Assign]);
                     }),
+                'materialFiles': new MaterialFilesComponent()
+                    .setLabel('import.components.material_files'),
                 'upAxis': new ComboboxComponent<'y' | 'z' | '-z'>()
                     .addItems([{
                         displayLocKey: 'import.components.up_axis_nz',
@@ -140,7 +142,7 @@ export class UI {
                         }
                     }),
             },
-            componentOrder: ['input', 'upAxis', 'rotation'],
+            componentOrder: ['input', 'materialFiles', 'upAxis', 'rotation'],
             execButton: new ButtonComponent()
                 .setOnClick(() => {
                     this._appContext?.doAll([EAction.Import, EAction.Voxelise, EAction.Assign]);
@@ -760,12 +762,6 @@ export class UI {
         });
     }
 
-    public materialFiles = new MaterialFilesComponent()
-        .setLabel('materials.components.mtl_file')
-        .addValueChangedListener((files) => {
-            this._appContext?.applyMtl(files.defs, this.materialFiles.getImages());
-        });
-
     private _forEachComponent(action: EAction, functor: (component: ConfigComponent<unknown, unknown>) => void) {
         const group = this._getGroup(action);
 
@@ -1060,14 +1056,11 @@ export class UI {
         this.layout.materials.components = {};
         this.layout.materials.componentOrder = [];
 
-        this.layoutDull['materials'].components['materialFiles'] = this.materialFiles;
-        this.layoutDull['materials'].componentOrder.push('materialFiles');
-
         if (materialManager.materials.size == 0) {
             this.layoutDull['materials'].components[`placeholder_element`] = new PlaceholderComponent()
                 .setPlaceholderText('materials.components.no_materials_loaded');
             this.layoutDull['materials'].componentOrder.push(`placeholder_element`);
-        } else if (!this.materialFiles.hasMtl()) {
+        } else {
             materialManager.materials.forEach((material, materialName) => {
                 if (material.type === MaterialType.solid) {
                     this.layoutDull['materials'].components[`mat_${materialName}`] = new SolidMaterialComponent(materialName, material)

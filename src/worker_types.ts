@@ -34,6 +34,7 @@ export namespace SettingsParams {
 export namespace ImportParams {
     export type Input = {
         file: File,
+        companions: File[],
         upAxis: 'y' | 'z' | '-z',
         rotation: Vector3,
     }

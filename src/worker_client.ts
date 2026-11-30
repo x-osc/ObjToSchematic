@@ -102,7 +102,7 @@ export class WorkerClient {
         this._loadedPoints = undefined;
 
         const importer = ImporterFactor.GetImporter(parsed.ext === '.obj' ? 'obj' : 'gltf');
-        this._loadedMesh = await importer.import(params.file);
+        this._loadedMesh = await importer.import(params.file, params.companions);
 
         if (params.upAxis !== 'y') {
             this._loadedMesh.convertZUpToYUp(params.upAxis === '-z');

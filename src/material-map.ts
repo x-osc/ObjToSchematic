@@ -80,35 +80,4 @@ export class MaterialMapManager {
                 break;
         }
     }
-
-    /**
-     * Applies a parsed .mtl to the materials the model already has, matched by name.
-     * Materials with a map_Kd become textured and share the image picked for that file.
-     */
-    public applyMtl(defs: Map<string, TMtlMaterial>, images: Map<string, TImageRawWrap>) {
-        defs.forEach((def, name) => {
-            const current = this.materials.get(name);
-            if (current === undefined) {
-                return;
-            }
-            if (def.texture !== undefined) {
-                const diffuse = images.get(def.texture);
-                this.materials.set(name, {
-                    type: MaterialType.textured,
-                    diffuse: diffuse,
-                    interpolation: 'linear',
-                    extension: current.type === MaterialType.textured ? current.extension : 'repeat',
-                    transparency: def.alpha < 1 ? { type: 'UseAlphaValue', alpha: def.alpha } : { type: 'UseDiffuseMapAlphaChannel' },
-                    needsAttention: diffuse === undefined,
-                });
-            } else {
-                this.materials.set(name, {
-                    type: MaterialType.solid,
-                    colour: { r: def.colour.r, g: def.colour.g, b: def.colour.b, a: def.alpha },
-                    canBeTextured: current.type === MaterialType.textured || current.canBeTextured,
-                    needsAttention: false,
-                });
-            }
-        });
-    }
 }
