@@ -156,11 +156,15 @@ export namespace SlabUtil {
         const average = (colours: RGBA[]) => {
             const colour: RGBA = { r: 0, g: 0, b: 0, a: 0 };
             colours.forEach((c) => {
-                colour.r += c.r / colours.length;
-                colour.g += c.g / colours.length;
-                colour.b += c.b / colours.length;
-                colour.a += c.a / colours.length;
+                colour.r += c.r;
+                colour.g += c.g;
+                colour.b += c.b;
+                colour.a += c.a;
             });
+            colour.r /= colours.length;
+            colour.g /= colours.length;
+            colour.b /= colours.length;
+            colour.a /= colours.length;
             return colour;
         };
 
@@ -170,6 +174,12 @@ export namespace SlabUtil {
         // A cell is never dropped (the surface must stay closed), missing a filled part costs more than adding one
         const chosen = new Map<string, TCandidate>();
         cells.forEach((cell, key) => {
+            // Transparent blocks (glass, ice...) have no stairs or slab, keep them as full blocks
+            if (average(cell.colours).a < 0.999) {
+                chosen.set(key, CANDIDATES[0]);
+                return;
+            }
+
             let best = CANDIDATES[0];
             let bestCost = Infinity;
             for (const candidate of CANDIDATES) {

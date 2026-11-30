@@ -47,7 +47,7 @@ export const en_GB = {
                 up_axis: 'Up axis',
                 up_axis_y: 'Y up (Unity, Maya, glTF)',
                 up_axis_z: 'Z up (Blender, 3ds Max)',
-                up_axis_nz: '-Z up (upside-down Z)',
+                up_axis_nz: '-Z up',
             },
         },
         materials: {
@@ -163,7 +163,7 @@ export const en_GB = {
                 colour_space: 'Colour space',
                 min_block_count: 'Min block count (0 = off)',
                 unique_blocks: 'Unique blocks (0 = off)',
-                oklab: 'Oklab (matches the eye)',
+                oklab: 'Oklab',
                 rgb: 'RGB',
                 keep: 'Keep',
                 colour_accuracy: 'Colour accuracy',

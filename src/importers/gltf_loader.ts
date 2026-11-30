@@ -118,7 +118,7 @@ export class GltfLoader extends IImporter {
                                     extension: 'clamp',
                                     interpolation: 'linear',
                                     needsAttention: false,
-                                    transparency: { type: 'None' },
+                                    transparency: { type: 'UseDiffuseMapAlphaChannel' },
                                 });
                             } catch {
                                 meshMaterials.set(materialNameToUse, {

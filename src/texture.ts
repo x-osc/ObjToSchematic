@@ -57,8 +57,10 @@ export type TTransparencyOptions =
 export class Texture {
     private _image?: ImageData;
     private _alphaImage?: ImageData;
+    private _transparency: TTransparencyOptions;
 
     constructor(params: { diffuse?: TImageRawWrap, transparency: TTransparencyOptions }) {
+        this._transparency = params.transparency;
         this._image = this._readRawData(params.diffuse);
 
         this._alphaImage = params.transparency.type === 'UseAlphaMap' ?
@@ -117,12 +119,23 @@ export class Texture {
             this._getNearestRGBA(this._alphaImage, uv) :
             this._getLinearRGBA(this._alphaImage, uv));
 
-        return {
-            r: diffuse.r,
-            g: diffuse.g,
-            b: diffuse.b,
-            a: alpha.a,
-        };
+        let a = 1.0;
+        switch (this._transparency.type) {
+            case 'None':
+                a = 1.0;
+                break;
+            case 'UseAlphaValue':
+                a = this._transparency.alpha;
+                break;
+            case 'UseDiffuseMapAlphaChannel':
+                a = alpha.a; // alpha image is the diffuse image in this mode
+                break;
+            case 'UseAlphaMap':
+                a = this._sampleChannel(alpha, this._transparency.channel);
+                break;
+        }
+
+        return { r: diffuse.r, g: diffuse.g, b: diffuse.b, a: a };
     }
 
     /**
@@ -144,12 +157,12 @@ export class Texture {
             return RGBAColours.MAGENTA;
         }
 
-        const A = Texture._sampleImage(xLeft, yUp, this._image);
-        const B = Texture._sampleImage(xRight, yUp, this._image);
+        const A = Texture._sampleImage(xLeft, yUp, image);
+        const B = Texture._sampleImage(xRight, yUp, image);
         const AB = RGBAUtil.lerp(A, B, u);
 
-        const C = Texture._sampleImage(xLeft, yDown, this._image);
-        const D = Texture._sampleImage(xRight, yDown, this._image);
+        const C = Texture._sampleImage(xLeft, yDown, image);
+        const D = Texture._sampleImage(xRight, yDown, image);
         const CD = RGBAUtil.lerp(C, D, u);
 
         return RGBAUtil.lerp(AB, CD, v);
@@ -165,13 +178,15 @@ export class Texture {
         return Texture._sampleImage(diffuseX, diffuseY, image);
     }
 
-    private _sampleChannel(colour: RGBA, channel: EImageChannel) {
+    private _sampleChannel(colour: RGBA, channel: EImageChannel): number {
         switch (channel) {
             case EImageChannel.R: return colour.r;
             case EImageChannel.G: return colour.g;
             case EImageChannel.B: return colour.b;
             case EImageChannel.A: return colour.a;
         }
+
+        return 0;
     }
 
     public _useAlphaChannelValue?: boolean;

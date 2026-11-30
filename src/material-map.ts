@@ -70,7 +70,7 @@ export class MaterialMapManager {
                 this.materials.set(materialName, {
                     type: MaterialType.textured,
                     transparency: {
-                        type: 'None',
+                        type: 'UseDiffuseMapAlphaChannel',
                     },
                     extension: 'repeat',
                     interpolation: 'linear',
@@ -98,7 +98,7 @@ export class MaterialMapManager {
                     diffuse: diffuse,
                     interpolation: 'linear',
                     extension: current.type === MaterialType.textured ? current.extension : 'repeat',
-                    transparency: def.alpha < 1 ? { type: 'UseAlphaValue', alpha: def.alpha } : { type: 'None' },
+                    transparency: def.alpha < 1 ? { type: 'UseAlphaValue', alpha: def.alpha } : { type: 'UseDiffuseMapAlphaChannel' },
                     needsAttention: diffuse === undefined,
                 });
             } else {
