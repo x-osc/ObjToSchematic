@@ -176,25 +176,24 @@ export class ObjImporter extends IImporter {
         },
     ];
 
-    public override import(file: File): Promise<Mesh> {
-        return file.text().then((fileSource) => {
-            if (fileSource.includes('�')) {
-                throw new AppError(LOC('import.invalid_encoding'));
-            }
+    public override async import(file: File): Promise<Mesh> {
+        const fileSource = await file.text();
+        if (fileSource.includes('�')) {
+            throw new AppError(LOC('import.invalid_encoding'));
+        }
 
-            fileSource.replace('\r', ''); // Convert Windows carriage return
-            const fileLines = fileSource.split('\n');
-            const numLines = fileLines.length;
+        const fileLines = fileSource.split(/\r?\n/);
+        const numLines = fileLines.length;
 
-            const progressHandle = ProgressManager.Get.start('VoxelMeshBuffer');
-            fileLines.forEach((line, index) => {
-                this.parseOBJLine(line);
-                ProgressManager.Get.progress(progressHandle, index / numLines);
-            })
-
-            return new Mesh(this._vertices, this._normals, this._uvs, this._tris, new Map());
+        const progressHandle = ProgressManager.Get.start('VoxelMeshBuffer');
+        fileLines.forEach((line, index) => {
+            this.parseOBJLine(line);
+            ProgressManager.Get.progress(progressHandle, index / numLines);
         });
+
+        return new Mesh(this._vertices, this._normals, this._uvs, this._tris, new Map());
     }
+
     public parseOBJLine(line: string) {
         const essentialTokens = ['usemtl ', 'v ', 'vt ', 'f ', 'vn '];
 

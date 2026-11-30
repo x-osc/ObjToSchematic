@@ -19,6 +19,8 @@ import { LOG_ERROR, Logger } from './util/log_util';
 import { Vector3 } from './vector';
 import { WorkerController } from './worker_controller';
 import { TFromWorkerMessage } from './worker_types';
+import { TMtlMaterial } from './importers/mtl_parser';
+import { TImageRawWrap } from './texture';
 
 export class AppContext {
     /* Singleton */
@@ -31,7 +33,7 @@ export class AppContext {
     private _lastAction?: EAction;
     public minConstraint?: { x: number, z: number };
     public maxConstraint?: { x: number, z: number };
-    private _materialManager: MaterialMapManager;
+    public _materialManager: MaterialMapManager;
     private _loadedFilename: string | null;
 
     private constructor() {
@@ -108,6 +110,16 @@ export class AppContext {
         return this._lastAction;
     }
 
+    /**
+     * Applies a parsed .mtl (and the images picked for its texture files) to the loaded model's
+     * materials, then pushes them to the worker and the viewport.
+     */
+    public applyMtl(defs: Map<string, TMtlMaterial>, images: Map<string, TImageRawWrap>) {
+        this._materialManager.applyMtl(defs, images);
+        UI.Get.updateMaterialsAction(this._materialManager);
+        this.do(EAction.Materials);
+    }
+
     private async _import(): Promise<boolean> {
         // Gather data from the UI to send to the worker
         const components = UI.Get.layout.import.components;
@@ -149,6 +161,7 @@ export class AppContext {
             UI.Get._ui.voxelise.components.constraintAxis.setOptionEnabled(2, this.minConstraint.z > 0 && this.minConstraint.z <= this.maxConstraint.z);
 
             this._materialManager = new MaterialMapManager(resultImport.result.materials);
+            UI.Get.materialFiles.reset();
             UI.Get.updateMaterialsAction(this._materialManager);
 
             this._loadedFilename = file.name.split('.')[0] ?? 'result';
@@ -436,7 +449,7 @@ export class AppContext {
             } else {
                 UI.Get.enableTo(action + 1);
             }
-            this._advanceSections(action);
+            // this._advanceSections(action);
         } else {
             UI.Get.enableTo(action);
         }

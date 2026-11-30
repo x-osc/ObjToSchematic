@@ -35,6 +35,7 @@ import { AppConsole } from './console';
 import { AppIcons } from './icons';
 import { HTMLBuilder, MiscComponents } from './misc';
 import { AppConfig } from '../config';
+import { MaterialFilesComponent } from './components/material_files';
 
 export type Group = {
     id: string,
@@ -126,7 +127,8 @@ export class UI {
                     {
                         displayLocKey: 'import.components.up_axis_z',
                         payload: 'z',
-                    }])
+                        }])
+                    .setDefaultValue('y')
                     .setLabel('import.components.up_axis'),
                 'rotation': new VectorComponent()
                     .setLabel('import.components.rotation')
@@ -284,17 +286,17 @@ export class UI {
                 'blockPalette': new PaletteComponent()
                     .setLabel('assign.components.block_palette'),
                 'excludeFalling': new CheckboxComponent()
-                    .setCheckedText('voxelise.components.on_recommended')
+                    .setCheckedText('misc.on')
                     .setUncheckedText('assign.components.off')
                     .setDefaultValue(true)
                     .setLabel('assign.components.exclude_falling'),
                 'excludeGlass': new CheckboxComponent()
-                    .setCheckedText('voxelise.components.on_recommended')
+                    .setCheckedText('misc.on')
                     .setUncheckedText('assign.components.off')
                     .setDefaultValue(true)
                     .setLabel('assign.components.exclude_glass'),
                 'excludeLiquids': new CheckboxComponent()
-                    .setCheckedText('voxelise.components.on_recommended')
+                    .setCheckedText('misc.on')
                     .setUncheckedText('assign.components.off')
                     .setDefaultValue(true)
                     .setLabel('assign.components.exclude_liquids'),
@@ -758,6 +760,12 @@ export class UI {
         });
     }
 
+    public materialFiles = new MaterialFilesComponent()
+        .setLabel('materials.components.mtl_file')
+        .addValueChangedListener((files) => {
+            this._appContext?.applyMtl(files.defs, this.materialFiles.getImages());
+        });
+
     private _forEachComponent(action: EAction, functor: (component: ConfigComponent<unknown, unknown>) => void) {
         const group = this._getGroup(action);
 
@@ -1052,11 +1060,14 @@ export class UI {
         this.layout.materials.components = {};
         this.layout.materials.componentOrder = [];
 
+        this.layoutDull['materials'].components['materialFiles'] = this.materialFiles;
+        this.layoutDull['materials'].componentOrder.push('materialFiles');
+
         if (materialManager.materials.size == 0) {
             this.layoutDull['materials'].components[`placeholder_element`] = new PlaceholderComponent()
                 .setPlaceholderText('materials.components.no_materials_loaded');
             this.layoutDull['materials'].componentOrder.push(`placeholder_element`);
-        } else {
+        } else if (!this.materialFiles.hasMtl()) {
             materialManager.materials.forEach((material, materialName) => {
                 if (material.type === MaterialType.solid) {
                     this.layoutDull['materials'].components[`mat_${materialName}`] = new SolidMaterialComponent(materialName, material)
