@@ -112,8 +112,7 @@ export class UI {
                 'input': new FileComponent()
                     .setLabel('import.components.input')
                     .addValueChangedListener(() => {
-                        // Picking or dropping a file goes straight to blocks
-                        this._appContext?.doAll([EAction.Import, EAction.Voxelise, EAction.Assign]);
+                        this._appContext?.do(EAction.Import);
                     }),
                 'materialFiles': new MaterialFilesComponent()
                     .setLabel('import.components.material_files'),
@@ -145,7 +144,7 @@ export class UI {
             componentOrder: ['input', 'materialFiles', 'upAxis', 'rotation'],
             execButton: new ButtonComponent()
                 .setOnClick(() => {
-                    this._appContext?.doAll([EAction.Import, EAction.Voxelise, EAction.Assign]);
+                    this._appContext?.do(EAction.Import);
                 })
                 .setLabel(LOC('import.button')),
         },
@@ -290,12 +289,12 @@ export class UI {
                 'excludeFalling': new CheckboxComponent()
                     .setCheckedText('misc.on')
                     .setUncheckedText('assign.components.off')
-                    .setDefaultValue(true)
+                    .setDefaultValue(false)
                     .setLabel('assign.components.exclude_falling'),
                 'excludeGlass': new CheckboxComponent()
                     .setCheckedText('misc.on')
                     .setUncheckedText('assign.components.off')
-                    .setDefaultValue(true)
+                    .setDefaultValue(false)
                     .setLabel('assign.components.exclude_glass'),
                 'excludeLiquids': new CheckboxComponent()
                     .setCheckedText('misc.on')

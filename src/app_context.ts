@@ -439,7 +439,6 @@ export class AppContext {
             } else {
                 UI.Get.enableTo(action + 1);
             }
-            // this._advanceSections(action);
         } else {
             UI.Get.enableTo(action);
         }
@@ -457,7 +456,6 @@ export class AppContext {
                 UI.Get.enableTo(action);
                 return;
             }
-            this._advanceSections(action);
         }
 
         UI.Get.enableTo(actions[actions.length - 1] + 1);
