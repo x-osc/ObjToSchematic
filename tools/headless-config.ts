@@ -35,6 +35,7 @@ export const headlessConfig: THeadlessConfig = {
         lightThreshold: 0,
         contextualAveraging: true,
         errorWeight: 0.0,
+        shapeTolerance: 0.1,
         minBlockCount: 0,
         maxUniqueBlocks: 0,
     },

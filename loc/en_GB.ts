@@ -182,6 +182,7 @@ export const en_GB = {
                 exclude_falling: 'Skip falling blocks',
                 exclude_glass: 'Skip glass',
                 exclude_liquids: 'Skip liquids',
+                shape_tolerance: 'Slabs/stairs color tolerance',
             },
         },
         export: {

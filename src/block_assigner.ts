@@ -1,5 +1,5 @@
 import { Atlas, TAtlasBlock } from './atlas';
-import { RGBA, RGBA_255, RGBAUtil } from './colour';
+import { RGBA, RGBA_255, RGBAUtil, OklabUtil } from './colour';
 import { AppMath } from './math';
 import { Palette } from './palette';
 import { AppTypes, ColourSpace, TOptional } from './util';
@@ -29,6 +29,7 @@ export enum EFaceVisibility {
 export class AtlasPalette {
     private _atlas: Atlas;
     private _palette: Palette;
+    private static _contextCache = new WeakMap<TAtlasBlock, Map<number, { colour: RGBA, std: number, lab: OklabUtil.Oklab }>>();
 
     public constructor(atlas: Atlas, palette: Palette) {
         this._atlas = atlas;
@@ -89,14 +90,16 @@ export class AtlasPalette {
         let minError = Infinity;
         let blockChoice: TOptional<TAtlasBlock>;
         {
+            const target = RGBAUtil.fromRGBA255(colour);
+            const useOklab = colourSpace !== ColourSpace.RGB;
+            const targetLab = useOklab ? OklabUtil.fromRGBA(target) : undefined;
+
             blockCollection.blocks.forEach((blockData) => {
-                const context = AtlasPalette.getContextualFaceAverage(blockData, faceVisibility);
-                const contextualBlockColour = faceVisibility !== EFaceVisibility.None ? context.colour : blockData.colour;
-                const contextualStd = faceVisibility !== EFaceVisibility.None ? context.std : 0.0;
-                const floatColour = RGBAUtil.fromRGBA255(colour);
-                const rgbError = RGBAUtil.squaredDistanceInSpace(floatColour, contextualBlockColour, colourSpace);
-                const stdError = contextualStd;
-                const totalError = AppMath.lerp(errorWeight, rgbError, stdError);
+                const context = AtlasPalette._getContext(blockData, faceVisibility);
+                const rgbError = useOklab ?
+                    OklabUtil.squaredDistance(targetLab!, context.lab, target.a - context.colour.a) :
+                    RGBAUtil.squaredDistance(target, context.colour);
+                const totalError = AppMath.lerp(errorWeight, rgbError, context.std);
                 if (totalError < minError) {
                     minError = totalError;
                     blockChoice = blockData;
@@ -154,5 +157,22 @@ export class AtlasPalette {
             colour: averageColour,
             std: averageStd / count,
         };
+    }
+
+    private static _getContext(block: TAtlasBlock, faceVisibility: EFaceVisibility) {
+        let perBlock = AtlasPalette._contextCache.get(block);
+        if (perBlock === undefined) {
+            perBlock = new Map();
+            AtlasPalette._contextCache.set(block, perBlock);
+        }
+        let entry = perBlock.get(faceVisibility);
+        if (entry === undefined) {
+            const base = faceVisibility !== EFaceVisibility.None ?
+                AtlasPalette.getContextualFaceAverage(block, faceVisibility) :
+                { colour: block.colour, std: 0.0 };
+            entry = { colour: base.colour, std: base.std, lab: OklabUtil.fromRGBA(base.colour) };
+            perBlock.set(faceVisibility, entry);
+        }
+        return entry;
     }
 }

@@ -386,6 +386,15 @@ export class UI {
                     .setDecimals(2)
                     .setStep(0.01)
                     .setLabel('assign.components.smoothness'),
+                // How much worse (squared colour distance) a block with a stairs/slab variant may match than the best block,
+                // before the cell stays a full block instead. Higher keeps more shapes.
+                'shapeTolerance': new SliderComponent()
+                    .setMin(0)
+                    .setMax(1)
+                    .setDefaultValue(0.5)
+                    .setDecimals(2)
+                    .setStep(0.01)
+                    .setLabel('assign.components.shape_tolerance'),
                 'calculateLighting': new CheckboxComponent()
                     .setCheckedText('misc.on')
                     .setUncheckedText('misc.off')
@@ -426,6 +435,7 @@ export class UI {
                 'maxUniqueBlocks',
                 'contextualAveraging',
                 'errorWeight',
+                'shapeTolerance',
                 'calculateLighting',
                 'lightThreshold',
             ],

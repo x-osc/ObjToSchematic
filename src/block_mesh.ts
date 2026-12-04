@@ -17,6 +17,8 @@ import { SlabUtil } from './slab';
 import { Vector3 } from './vector';
 import { TCellShape, Voxel, VoxelMesh } from './voxel_mesh';
 import { AssignParams } from './worker_types';
+import { GeometryTemplates } from './geometry';
+import { AppConfig } from './config';
 
 interface Block {
     voxel: Voxel;
@@ -269,6 +271,11 @@ export class BlockMesh {
             return;
         }
 
+        const cube = GeometryTemplates.getBoxBufferData(new Vector3(0, 0, 0)).custom.position;
+        const chunkSize = AppConfig.Get.VOXEL_BUFFER_CHUNK_SIZE;
+        const indexOf = new Map<Block, number>();
+        blocks.forEach((block, index) => indexOf.set(block, index));
+
         // Swap per kind of shape, a block can have slabs but no stairs
         for (const kind of ['stairs', 'slab', 'button'] as const) {
             const wanted = blocks.filter((block) => needsSwap(block) && block.voxel.shape?.kind === kind);
@@ -285,7 +292,26 @@ export class BlockMesh {
             const collection = atlasPalette.createBlockCollection(exclude);
             wanted.forEach((block) => {
                 const colour = this._getFinalVoxelColour(block.voxel, params);
-                block.blockInfo = atlasPalette.getBlock(colour, collection, VoxelMesh.getFullFaceVisibility(), params.errorWeight, params.colourSpace);
+                const candidate = atlasPalette.getBlock(colour, collection, VoxelMesh.getFullFaceVisibility(), params.errorWeight, params.colourSpace);
+
+                if (kind !== 'button') {
+                    const target = RGBAUtil.fromRGBA255(colour);
+                    const before = RGBAUtil.squaredDistanceInSpace(target, block.blockInfo.colour, params.colourSpace);
+                    const after = RGBAUtil.squaredDistanceInSpace(target, candidate.colour, params.colourSpace);
+                    if (after - before > params.shapeTolerance) {
+                        block.voxel.shape = undefined;
+
+                        const index = indexOf.get(block)!;
+                        const chunk = this._voxelMesh.getChunkedBuffer(Math.floor(index / chunkSize));
+                        const base = (index % chunkSize) * 72;
+                        const position = block.voxel.position.toArray();
+                        for (let j = 0; j < 72; ++j) {
+                            chunk.buffer.position.data[base + j] = position[j % 3] + cube[j];
+                        }
+                        return;
+                    }
+                }
+                block.blockInfo = candidate;
             });
         }
         this._blocksUsed = new Set(this.getBlockCounts().map((entry) => entry.name));

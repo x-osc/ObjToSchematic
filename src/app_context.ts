@@ -309,6 +309,7 @@ export class AppContext {
                     lightThreshold: components.lightThreshold.getValue(),
                     contextualAveraging: components.contextualAveraging.getValue(),
                     errorWeight: components.errorWeight.getValue() / 10,
+                    shapeTolerance: AppContext._toleranceFromSlider(components.shapeTolerance.getValue()),
                     minBlockCount: components.minBlockCount.getValue(),
                     maxUniqueBlocks: components.maxUniqueBlocks.getValue(),
                 },
@@ -511,6 +512,16 @@ export class AppContext {
                 return await this._export();
         }
         ASSERT(false);
+    }
+
+    private static _toleranceFromSlider(position: number) {
+        if (position <= 0) {
+            return 0;
+        }
+        if (position >= 1) {
+            return Infinity;
+        }
+        return 0.0001 * Math.pow(1000, position); // 0.0001 at ~0, 0.1 just below 1
     }
 
     public static draw() {

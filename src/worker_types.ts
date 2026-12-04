@@ -136,6 +136,7 @@ export namespace AssignParams {
         lightThreshold: number,
         contextualAveraging: boolean,
         errorWeight: number,
+        shapeTolerance: number,
         /** Blocks used fewer times than this are replaced. 0 disables. */
         minBlockCount: number,
         /** Cap on distinct block types. 0 disables. */
